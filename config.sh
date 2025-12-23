@@ -1,6 +1,7 @@
 alias gitlog='git log --all --decorate --oneline --graph'
 alias gita='git status'
 alias giko='GIT_EDITOR=nvim git commit'
+
 function gpdiff {
   local tmp
   tmp="$(mktemp /tmp/gpdiff.XXXXXX)" || return 1
@@ -41,4 +42,66 @@ PROMPT
 alias gitpushhelp="echo 'git push https://<username>:<token || password>@github.com/<username>/<repository>.git <branch>'"
 alias gitclonehelp="echo 'git clone https://<username>:<token || password>@github.com/<username>/<repository>.git <branch>'"
 
+
+git_restore() {
+  local has_staged=false
+  local -a paths=()
+  local parsing_paths=false
+
+  # Parse args: collect paths (pathspec) and detect --staged
+  for arg in "$@"; do
+    if [[ "$arg" == "--staged" ]]; then
+      has_staged=true
+      continue
+    fi
+
+    # Everything after "--" is pathspec
+    if [[ "$arg" == "--" ]]; then
+      parsing_paths=true
+      continue
+    fi
+
+    # If already in pathspec section, treat as path
+    if [[ "$parsing_paths" == true ]]; then
+      paths+=("$arg")
+      continue
+    fi
+
+    # Options (skip)
+    if [[ "$arg" == -* ]]; then
+      continue
+    fi
+
+    # Non-option before "--" is usually a pathspec too
+    paths+=("$arg")
+  done
+
+  echo
+  echo "git restore $*"
+  echo "----------------------------------------"
+
+  if (( ${#paths[@]} > 0 )); then
+    # Show only files that match the restore pathspec
+    git status --short -- "${paths[@]}"
+  else
+    # No pathspec provided; show full status as fallback
+    git status --short
+  fi
+
+  echo "----------------------------------------"
+  echo
+
+  if [[ "$has_staged" == false ]]; then
+    echo "WARNING: restoring working tree changes without --staged can discard local progress."
+    read -p "Type WITHOUT_STAGED_FLAG to continue, anything else to abort: " confirm
+    [[ "$confirm" == "WITHOUT_STAGED_FLAG" ]] || { echo "Aborted"; return 1; }
+  else
+    read -p "Confirm staged restore? (y/N): " confirm
+    [[ "$confirm" == "y" ]] || { echo "Aborted"; return 1; }
+  fi
+
+  command git restore "$@"
+}
+
+alias git-restore=git_restore
 
